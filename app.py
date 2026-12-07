@@ -825,35 +825,93 @@ with tab4:
             plt.close(fig_k)
 
 # ------------------------------------------------------------------------------
-# PESTAÑA 5: FORMULARIO MATEMÁTICO DE REFERENCIA
+# PESTAÑA 5: FORMULARIO MATEMÁTICO DE REFERENCIA (ALINEADO CON EL MANUSCRITO)
 # ------------------------------------------------------------------------------
 with tab5:
     with st.container(border=True):
         st.subheader("📐 Formulario Matemático del Simulador")
-        st.markdown(r"""
-        ### 1. Modelos Matemáticos del Neumático
-        * **Deslizamiento longitudinal ($\kappa$):** $\kappa = \dfrac{V - \omega R_w}{\max(V, \, \omega R_w)}$
-        * **Fórmula Mágica de Pacejka:**
-          $$F(x) = D \sin\Big( C \arctan\big( B x - E [B x - \arctan(B x)] \big) \Big), \quad D = \mu F_z$$
-        * **Modelo Teórico de Julien:**
-          $$\lambda_J = \frac{\mu F_z}{2 C_\kappa |\kappa|}, \quad F_x = \begin{cases} C_\kappa \kappa & \lambda_J \ge 1 \\ \mu F_z \left(1 - \dfrac{\mu F_z}{4 C_\kappa |\kappa|}\right)\text{sgn}(\kappa) & \lambda_J < 1 \end{cases}$$
-        * **Modelo Analítico de Dugoff:**
-          $$\lambda = \frac{\mu F_z (1 - |\kappa|)}{2 C_\kappa |\kappa|}, \quad f(\lambda) = \begin{cases} (2 - \lambda)\lambda & \lambda < 1 \\ 1 & \lambda \ge 1 \end{cases}, \quad F_x = \frac{C_\kappa \kappa}{1 - |\kappa|} f(\lambda)$$
+        st.caption("Ecuaciones de referencia alineadas con el modelo físico y el manuscrito de dinámica vehicular.")
 
-        ---
+        st.markdown("### 1. Modelos Matemáticos del Neumático")
+        st.markdown("**Deslizamiento longitudinal ($\\kappa$) y ángulos de deriva ($\\alpha_f, \\alpha_r$):**")
+        st.latex(
+            r"\kappa = \frac{V - \omega R_w}{\max(V, \omega R_w)}, \quad "
+            r"\alpha_f = \delta - \arctan\!\left(\frac{v_y + a r}{u}\right), \quad "
+            r"\alpha_r = -\arctan\!\left(\frac{v_y - b r}{u}\right)"
+        )
 
-        ### 2. Modelo Bicicleta de 2 Grados de Libertad
-        $$W_f = \frac{m g \, b}{L}, \quad W_r = \frac{m g \, a}{L}, \quad K_{us} = \frac{W_f}{C_{\alpha f}} - \frac{W_r}{C_{\alpha r}}, \quad \delta = \frac{L}{R} + K_{us} \, a_y$$
-        * **Velocidad crítica de sobreviraje ($K_{us} < 0$):** $V_{\text{crítica}} = \sqrt{-L / K_{us}}$
+        st.markdown("**Fórmula Mágica de Pacejka (con corrección por caída $\\gamma$):**")
+        st.latex(
+            r"F_y = D \sin\!\Big[C \arctan\!\big(B x - E(B x - \arctan(B x))\big)\Big] + S_v, \quad "
+            r"x = \alpha + S_h, \quad D \approx \mu F_z"
+        )
+        st.latex(
+            r"S_h = a_9 \gamma, \qquad "
+            r"S_v = (a_{10} F_z^2 + a_{11} F_z)\gamma, \qquad "
+            r"B' = B(1 - a_{12}|\gamma|)"
+        )
 
-        ---
+        st.markdown("**Modelo Analítico de Dugoff (deslizamiento combinado):**")
+        st.latex(
+            r"\lambda_D = \frac{\mu F_z (1 - \kappa)}{2\sqrt{(C_x \kappa)^2 + (C_y \tan\alpha)^2}}, \quad "
+            r"F_x = \frac{C_x \kappa}{1 - \kappa}\,f(\lambda_D), \quad "
+            r"F_y = \frac{C_y \tan\alpha}{1 - \kappa}\,f(\lambda_D)"
+        )
+        st.latex(
+            r"f(\lambda_D) = \left\{ \begin{array}{ll} "
+            r"\lambda_D(2 - \lambda_D), & \text{si } \lambda_D < 1 \\ "
+            r"1, & \text{si } \lambda_D \ge 1 "
+            r"\end{array} \right."
+        )
 
-        ### 3. Geometría de Dirección Ackermann
-        $$\cot(\delta_{\text{out, ideal}}) - \cot(\delta_{\text{in}}) = \frac{W}{L}, \qquad \delta_{\text{out, real}} = \delta_{\text{in}} - p \, (\delta_{\text{in}} - \delta_{\text{out, ideal}})$$
+        st.markdown("**Modelo Teórico de Julien:**")
+        st.latex(
+            r"\lambda_J = \frac{\mu_p F_z}{2 C_x |\kappa|}, \qquad "
+            r"F_x = \left\{ \begin{array}{ll} "
+            r"C_x \kappa, & \text{si } \lambda_J \ge 1 \\[6pt] "
+            r"\mu_p F_z\left(1 - \dfrac{\mu_p F_z}{4 C_x |\kappa|}\right)\operatorname{sgn}(\kappa), & \text{si } \lambda_J < 1 "
+            r"\end{array} \right."
+        )
 
-        ---
+        st.divider()
 
-        ### 4. Dinámica Longitudinal de Frenado y Control ABS
-        $$m_{\text{cuarto}} \frac{dV}{dt} = -F_x(\kappa), \qquad I_w \frac{d\omega}{dt} = F_x(\kappa) R_w - T_{\text{freno}}(t)$$
-        $$T_{\text{freno}}(t) = \begin{cases} 0.10 \, T_{\text{máx}} & \text{si } \kappa > 0.18 \text{ (válvula de alivio)} \\ T_{\text{máx}} & \text{si } \kappa < 0.12 \text{ (reaplicación)} \end{cases}$$
-        """)
+        st.markdown("### 2. Modelo Bicicleta de 2 Grados de Libertad")
+        st.latex(
+            r"m(\dot{v}_y + u r) = F_{yf}\cos\delta + F_{yr} \approx F_{yf} + F_{yr}, \qquad "
+            r"I_z\dot{r} = a F_{yf}\cos\delta - b F_{yr} \approx a F_{yf} - b F_{yr}"
+        )
+        st.latex(
+            r"W_f = \frac{m g b}{L}, \quad W_r = \frac{m g a}{L}, \quad "
+            r"K_{us} = \frac{W_f}{C_{\alpha f}} - \frac{W_r}{C_{\alpha r}}, \quad "
+            r"\delta = \frac{L}{R} + K_{us}\frac{a_y}{g}"
+        )
+        st.latex(
+            r"V_{\text{char}} = \sqrt{\frac{g L}{K_{us}}} \quad (K_{us} > 0), \qquad "
+            r"V_{\text{crit}} = \sqrt{\frac{g L}{-K_{us}}} \quad (K_{us} < 0)"
+        )
+
+        st.divider()
+
+        st.markdown("### 3. Geometría de Dirección Ackermann")
+        st.latex(
+            r"\cot(\delta_{o,\text{ideal}}) - \cot(\delta_i) = \frac{t}{L}, \qquad "
+            r"\delta_{o,\text{real}} = \delta_i - p(\delta_i - \delta_{o,\text{ideal}})"
+        )
+        st.latex(
+            r"R = \frac{L}{\tan\delta_{\text{Ack}}} \quad \Longleftrightarrow \quad "
+            r"\delta_{\text{Ack}} = \arctan\!\left(\frac{L}{R}\right)"
+        )
+
+        st.divider()
+
+        st.markdown("### 4. Dinámica Longitudinal de Frenado y Control ABS")
+        st.latex(
+            r"m_{\text{cuarto}}\frac{dV}{dt} = -F_x(\kappa), \qquad "
+            r"I_w\frac{d\omega}{dt} = F_x(\kappa) R_w - T_{\text{freno}}(t)"
+        )
+        st.latex(
+            r"T_{\text{freno}}(t) = \left\{ \begin{array}{ll} "
+            r"0.10\,T_{\text{máx}}, & \text{si } \kappa > 0.18 \text{ (válvula de alivio)} \\ "
+            r"T_{\text{máx}}, & \text{si } \kappa < 0.12 \text{ (reaplicación)} "
+            r"\end{array} \right."
+        )
