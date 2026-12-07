@@ -7,10 +7,10 @@ from google import genai
 from google.genai import types
 
 # ==============================================================================
-# CONFIGURACIÓN DE PÁGINA Y ESTILOS CSS (INTERACTIVE SANDBOX THEME)
+# PAGE CONFIGURATION AND CSS STYLES (INTERACTIVE SANDBOX THEME)
 # ==============================================================================
 st.set_page_config(
-    page_title="Vehicle Dynamics Sandbox | Tutor IA",
+    page_title="Vehicle Dynamics Sandbox | AI Tutor",
     page_icon="🏎️",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -144,7 +144,7 @@ st.markdown("""
 plt.rcParams['axes.edgecolor'] = '#cbd5e1'
 plt.rcParams['axes.linewidth'] = 0.9
 
-def obtener_api_key():
+def get_api_key():
     try:
         if "GEMINI_API_KEY" in st.secrets:
             return st.secrets["GEMINI_API_KEY"]
@@ -152,71 +152,71 @@ def obtener_api_key():
         pass
     return os.environ.get("GEMINI_API_KEY", "")
 
-API_KEY = obtener_api_key()
+API_KEY = get_api_key()
 
 # ==============================================================================
-# MOTORES MATEMÁTICOS DE NEUMÁTICOS (PACEJKA, JULIEN Y DUGOFF)
+# TIRE MATHEMATICAL ENGINES (PACEJKA, JULIEN, AND DUGOFF)
 # ==============================================================================
-def calcular_pacejka_long(kappa, B, C, D, E):
+def compute_pacejka_long(kappa, B, C, D, E):
     Bx = B * kappa
     return D * np.sin(C * np.arctan(Bx - E * (Bx - np.arctan(Bx))))
 
-def calcular_pacejka_lat(alpha_deg, B, C, D, E):
+def compute_pacejka_lat(alpha_deg, B, C, D, E):
     alpha_rad = np.deg2rad(alpha_deg)
     Bx = B * alpha_rad
     return D * np.sin(C * np.arctan(Bx - E * (Bx - np.arctan(Bx))))
 
-def calcular_julien_long(kappa, Fz, mu, C_kappa):
+def compute_julien_long(kappa, Fz, mu, C_kappa):
     kappa_safe = np.maximum(np.abs(kappa), 1e-6)
-    signo = np.sign(kappa)
+    sign = np.sign(kappa)
     lambda_j = (mu * Fz) / (2.0 * C_kappa * kappa_safe)
     Fx = np.where(
         lambda_j >= 1.0,
         C_kappa * kappa_safe,
         mu * Fz * (1.0 - (mu * Fz) / (4.0 * C_kappa * kappa_safe))
     )
-    return signo * Fx
+    return sign * Fx
 
-def calcular_julien_lat(alpha_deg, Fz, mu, C_alpha):
+def compute_julien_lat(alpha_deg, Fz, mu, C_alpha):
     alpha_rad = np.deg2rad(alpha_deg)
     tan_a = np.maximum(np.abs(np.tan(alpha_rad)), 1e-6)
-    signo = np.sign(alpha_rad)
+    sign = np.sign(alpha_rad)
     lambda_j = (mu * Fz) / (2.0 * C_alpha * tan_a)
     Fy = np.where(
         lambda_j >= 1.0,
         C_alpha * tan_a,
         mu * Fz * (1.0 - (mu * Fz) / (4.0 * C_alpha * tan_a))
     )
-    return signo * Fy
+    return sign * Fy
 
-def calcular_dugoff_long(kappa, Fz, mu, C_kappa):
+def compute_dugoff_long(kappa, Fz, mu, C_kappa):
     kappa_safe = np.minimum(np.abs(kappa), 0.999)
-    signo = np.sign(kappa)
+    sign = np.sign(kappa)
     denom = np.maximum(2.0 * C_kappa * kappa_safe, 1e-6)
     lam = (mu * Fz * (1.0 - kappa_safe)) / denom
     f_lam = np.where(lam < 1.0, (2.0 - lam) * lam, 1.0)
     Fx = (C_kappa * kappa_safe / (1.0 - kappa_safe)) * f_lam
-    return signo * Fx
+    return sign * Fx
 
-def calcular_dugoff_lat(alpha_deg, Fz, mu, C_alpha):
+def compute_dugoff_lat(alpha_deg, Fz, mu, C_alpha):
     alpha_rad = np.deg2rad(alpha_deg)
     tan_a = np.maximum(np.abs(np.tan(alpha_rad)), 1e-6)
-    signo = np.sign(alpha_rad)
+    sign = np.sign(alpha_rad)
     lam = (mu * Fz) / (2.0 * C_alpha * tan_a)
     f_lam = np.where(lam < 1.0, (2.0 - lam) * lam, 1.0)
     Fy = C_alpha * tan_a * f_lam
-    return signo * Fy
+    return sign * Fy
 
 # ==============================================================================
-# DIBUJO TÉCNICO: MODELO DE BICICLETA (SINGLE-TRACK MODEL)
+# TECHNICAL DIAGRAM: SINGLE-TRACK BICYCLE MODEL
 # ==============================================================================
-def dibujar_modelo_bicicleta(ax, a, b, delta_in_deg=0.0, delta_out_deg=0.0, W=1.60, modo="bicicleta", porcentaje_peso_f=50.0):
+def draw_bicycle_model(ax, a, b, delta_in_deg=0.0, delta_out_deg=0.0, W=1.60, mode="bicycle", front_weight_pct=50.0):
     L = a + b
     ax.clear()
 
-    def dibujar_rueda(cx, cy, ang_deg, color_fill="#1e293b", rw=0.58, rh=0.20, alpha=1.0):
+    def draw_wheel(cx, cy, ang_deg, color_fill="#1e293b", rw=0.58, rh=0.20, alpha=1.0):
         rect = patches.FancyBboxPatch(
-            (-rw/2, -rh/2), rw, rh,
+            (-rw / 2, -rh / 2), rw, rh,
             boxstyle="round,pad=0.01,rounding_size=0.04",
             facecolor=color_fill, edgecolor="#0f172a", lw=1.3, alpha=alpha, zorder=5
         )
@@ -224,42 +224,39 @@ def dibujar_modelo_bicicleta(ax, a, b, delta_in_deg=0.0, delta_out_deg=0.0, W=1.
         rect.set_transform(t)
         ax.add_patch(rect)
 
-    # Eje longitudinal central (estructura single-track)
+    # Longitudinal centerline (single-track structure)
     ax.plot([-0.35, L + 0.35], [0, 0], color="#cbd5e1", lw=1.0, ls=":", zorder=1)
     ax.plot([0, L], [0, 0], color="#334155", lw=4.0, solid_capstyle="round", zorder=3)
 
-    if modo == "bicicleta":
-        # Rueda delantera única (eje central) y rueda trasera única (eje central)
-        dibujar_rueda(0, 0, 12.0, color_fill="#2563eb")
-        dibujar_rueda(L, 0, 0.0, color_fill="#334155")
+    if mode == "bicycle":
+        draw_wheel(0, 0, 12.0, color_fill="#2563eb")
+        draw_wheel(L, 0, 0.0, color_fill="#334155")
 
-        # Línea de referencia del ángulo de dirección delantero
         ax.plot([-0.45, 0.45], [0, 0], color="#64748b", lw=1.0, ls="--", zorder=4)
 
-        # Centro de Gravedad (CG) sobre la viga single-track
+        # Center of Gravity (CG)
         ax.plot(a, 0, 'o', markersize=16, markerfacecolor="#ffffff", markeredgecolor="#0f172a", markeredgewidth=2.2, zorder=7)
         ax.plot(a, 0, 'o', markersize=7, color="#ef4444", zorder=8)
         ax.text(a, -0.22, "CG", ha="center", va="top", fontsize=10, fontweight="bold", color="#0f172a", zorder=9)
 
-        # Cotas a y b
-        y_cota = -0.58
-        ax.plot([0, 0], [-0.15, y_cota - 0.05], color="#94a3b8", lw=0.9, ls=":")
-        ax.plot([a, a], [-0.15, y_cota - 0.05], color="#94a3b8", lw=0.9, ls=":")
-        ax.plot([L, L], [-0.15, y_cota - 0.05], color="#94a3b8", lw=0.9, ls=":")
+        # Dimensions a and b
+        y_dim = -0.58
+        ax.plot([0, 0], [-0.15, y_dim - 0.05], color="#94a3b8", lw=0.9, ls=":")
+        ax.plot([a, a], [-0.15, y_dim - 0.05], color="#94a3b8", lw=0.9, ls=":")
+        ax.plot([L, L], [-0.15, y_dim - 0.05], color="#94a3b8", lw=0.9, ls=":")
 
-        ax.annotate("", xy=(0, y_cota), xytext=(a, y_cota), arrowprops=dict(arrowstyle="<->", color="#475569", lw=1.3))
-        ax.annotate("", xy=(a, y_cota), xytext=(L, y_cota), arrowprops=dict(arrowstyle="<->", color="#475569", lw=1.3))
-        ax.text(a/2, y_cota - 0.08, f"a = {a:.2f} m", ha="center", va="top", fontsize=8.8, color="#334155", fontweight="bold")
-        ax.text(a + b/2, y_cota - 0.08, f"b = {b:.2f} m", ha="center", va="top", fontsize=8.8, color="#334155", fontweight="bold")
+        ax.annotate("", xy=(0, y_dim), xytext=(a, y_dim), arrowprops=dict(arrowstyle="<->", color="#475569", lw=1.3))
+        ax.annotate("", xy=(a, y_dim), xytext=(L, y_dim), arrowprops=dict(arrowstyle="<->", color="#475569", lw=1.3))
+        ax.text(a / 2, y_dim - 0.08, f"a = {a:.2f} m", ha="center", va="top", fontsize=8.8, color="#334155", fontweight="bold")
+        ax.text(a + b / 2, y_dim - 0.08, f"b = {b:.2f} m", ha="center", va="top", fontsize=8.8, color="#334155", fontweight="bold")
 
-        # Vectores de fuerza lateral Fyf y Fyr
+        # Lateral force vectors Fyf and Fyr
         ax.annotate("", xy=(0, 0.72), xytext=(0, 0.14), arrowprops=dict(arrowstyle="->", color="#2563eb", lw=2.4))
-        ax.text(0.08, 0.48, f"Fyf ({porcentaje_peso_f:.0f}%)", fontsize=9, color="#1d4ed8", fontweight="bold")
+        ax.text(0.08, 0.48, f"Fyf ({front_weight_pct:.0f}%)", fontsize=9, color="#1d4ed8", fontweight="bold")
 
         ax.annotate("", xy=(L, 0.72), xytext=(L, 0.14), arrowprops=dict(arrowstyle="->", color="#dc2626", lw=2.4))
-        ax.text(L - 0.68, 0.48, f"Fyr ({100-porcentaje_peso_f:.0f}%)", fontsize=9, color="#b91c1c", fontweight="bold")
+        ax.text(L - 0.68, 0.48, f"Fyr ({100 - front_weight_pct:.0f}%)", fontsize=9, color="#b91c1c", fontweight="bold")
 
-        # Etiquetas Front / Rear
         ax.text(-0.38, 0.16, "Front", ha="center", va="bottom", fontsize=8.2, color="#475569", fontweight="bold",
                 bbox=dict(boxstyle="round,pad=0.2", facecolor="white", edgecolor="#cbd5e1"))
         ax.text(L + 0.38, 0.16, "Rear", ha="center", va="bottom", fontsize=8.2, color="#475569", fontweight="bold",
@@ -269,18 +266,15 @@ def dibujar_modelo_bicicleta(ax, a, b, delta_in_deg=0.0, delta_out_deg=0.0, W=1.
         ax.set_ylim(-0.92, 0.95)
 
     else:
-        # Vista Single-Track + Cinemática Ackermann (sin carrocería completa)
         semi_w = W / 2.0
         delta_eq = (delta_in_deg + delta_out_deg) / 2.0
 
-        # Eje delantero transversal (trocha W) y rueda trasera única single-track
         ax.plot([0, 0], [-semi_w, semi_w], color="#64748b", lw=2.2, ls="--", zorder=3)
-        dibujar_rueda(L, 0, 0.0, color_fill="#334155")
+        draw_wheel(L, 0, 0.0, color_fill="#334155")
 
-        # Rueda equivalente central (single-track) + ruedas interna y externa
-        dibujar_rueda(0, 0, delta_eq, color_fill="#64748b", rw=0.50, rh=0.16, alpha=0.55)
-        dibujar_rueda(0, semi_w, delta_in_deg, color_fill="#1e3a8a")
-        dibujar_rueda(0, -semi_w, delta_out_deg, color_fill="#065f46")
+        draw_wheel(0, 0, delta_eq, color_fill="#64748b", rw=0.50, rh=0.16, alpha=0.55)
+        draw_wheel(0, semi_w, delta_in_deg, color_fill="#1e3a8a")
+        draw_wheel(0, -semi_w, delta_out_deg, color_fill="#065f46")
 
         ax.text(0.0, semi_w + 0.24, f"δ_in = {delta_in_deg:.1f}°", ha="center", fontsize=8.8, color="#1e3a8a", fontweight="bold")
         ax.text(0.42, 0.0, f"δ_eq = {delta_eq:.1f}°", ha="left", va="center", fontsize=8.2, color="#475569", fontweight="bold")
@@ -294,134 +288,135 @@ def dibujar_modelo_bicicleta(ax, a, b, delta_in_deg=0.0, delta_out_deg=0.0, W=1.
     ax.axis("off")
 
 # ==============================================================================
-# LÓGICA DEL TUTOR INTELIGENTE ADAPTATIVO (KOLB + CRAWL-WALK-RUN)
+# ADAPTIVE AI TUTOR LOGIC (KOLB + UNDERSTAND-CRAWL-WALK-RUN)
 # ==============================================================================
-MISIONES_PEDAGOGICAS = {
-    "Libre (Exploración abierta)": (
-        "¡Bienvenido al **Vehicle Dynamics Sandbox**! Explora libremente los paneles interactivos, mueve los controles "
-        "en tiempo real y pregúntame qué significa cualquier curva o indicador de telemetría."
+PEDAGOGICAL_MISSIONS = {
+    "Free (Open Exploration)": (
+        "Welcome to the **Vehicle Dynamics Sandbox**! Explore the interactive panels freely, adjust controls "
+        "in real time, and ask me what any curve or telemetry readout means."
     ),
-    "Misión 1 (Neumáticos): ¿Por qué patinan las llantas?": (
-        "**[Paso 1 - Tu Hipótesis]** Antes de mover nada: si frenas o aceleras muy brusco, "
-        "¿crees que la llanta agarra más mientras más patina, o llega un punto donde pierde agarre? "
-        "Respóndeme lo que intuyes y luego compruébalo en la pestaña **1. Agarre de Llantas**."
+    "Mission 1 (Tires): Why do tires skid?": (
+        "**[Step 1 - Your Hypothesis]** Before moving any slider: if you brake or accelerate hard, "
+        "do you think tire grip keeps increasing as slip grows, or does it peak and drop? "
+        "Share your intuition first, then test it in the **1. Tire Grip** tab."
     ),
-    "Misión 2 (Manejo): Auto seguro vs. Auto nervioso (Subviraje/Sobreviraje)": (
-        "**[Paso 1 - Experimento]** Ve a la pestaña **2. Manejo y Estabilidad**. "
-        "Pulsa primero **🚗 Auto Familiar (Seguro)** y observa el vector `CG` y la curva azul. "
-        "Luego pulsa **⚠️ Nervioso (Peso Atrás)**. ¿Qué cambia en la gráfica y en el badge de estado?"
+    "Mission 2 (Handling): Safe vs. Nervous Car (Understeer/Oversteer)": (
+        "**[Step 1 - Experiment]** Go to **2. Handling & Stability**. "
+        "Click **🚗 Family Car (Safe)** first and observe the `CG` marker and blue curve. "
+        "Then click **⚠️ Nervous (Rear Bias)**. What changes in the plot and status badge?"
     ),
-    "Misión 3 (Dirección): El secreto para dar vuelta sin arrastrar llantas": (
-        "**[Paso 1 - Observación]** Ve a **3. Dirección Ackermann** y sube el ángulo de giro a `35°`. "
-        "Observa las ruedas delanteras respecto al eje central: ¿giran el mismo ángulo o la rueda interna gira más cerrada que la externa?"
+    "Mission 3 (Steering): Turning without dragging tires": (
+        "**[Step 1 - Observation]** Go to **3. Ackermann Steering** and increase the steering angle to `35°`. "
+        "Look at the front wheels relative to the centerline: do they turn at the same angle, or does the inner wheel turn sharper than the outer wheel?"
     ),
-    "Misión 4 (Seguridad): El reto de frenado en lluvia (ABS)": (
-        "**[Paso 1 - Reto Práctico]** Ve a **4. Frenado ABS**, selecciona **🌧️ Lluvia (100 km/h)**, "
-        "prueba primero con **ABS Apagado** y luego activa **ABS Encendido**. ¿Cuántos metros ahorraste?"
+    "Mission 4 (Safety): Wet braking challenge (ABS)": (
+        "**[Step 1 - Practical Challenge]** Go to **4. ABS Braking**, select **🌧️ Wet (100 km/h)**, "
+        "test first with **ABS OFF** and then turn **ABS ON**. How many meters did you save?"
     )
 }
 
-def construir_prompt_pedagogico(nivel_usuario, mision_actual, contexto_simulacion):
-    reglas_nivel = {
-        "🟢 Explorador (Sin ingeniería)": (
-            "NIVEL EXPLORADOR (CERO INGENIERÍA): Usa lenguaje 100% cotidiano, empático y visual. "
-            "PROHIBIDO usar fórmulas matemáticas o jerga técnica sin traducirla al instante con una analogía diaria. "
-            "Responde en máximo 2-3 párrafos cortos y termina con una pregunta sencilla."
+def build_pedagogical_prompt(user_level, current_mission, sim_context):
+    level_rules = {
+        "🟢 Explorer (No engineering)": (
+            "EXPLORER LEVEL (ZERO ENGINEERING JARGON): Use everyday, empathetic, visual language. "
+            "DO NOT use mathematical formulas or technical jargon without immediately translating them into a daily analogy. "
+            "Keep responses to 2-3 short paragraphs and end with one simple question."
         ),
-        "🟡 Estudiante (Fundamentos)": (
-            "NIVEL ESTUDIANTE: Combina intuición física con terminología correcta de dinámica vehicular "
-            "(deslizamiento longitudinal, ángulo de deriva, subviraje, sobreviraje, transferencia de carga)."
+        "🟡 Student (Fundamentals)": (
+            "STUDENT LEVEL: Combine physical intuition with accurate vehicle dynamics terminology "
+            "(longitudinal slip ratio, slip angle, understeer, oversteer, load transfer)."
         ),
-        "🔴 Ingeniero (Análisis técnico)": (
-            "NIVEL INGENIERO: Usa rigor técnico completo. Analiza las diferencias matemáticas entre Pacejka, Julien y Dugoff, "
-            "rigidez de viraje (C_alpha), gradiente de subviraje (K_us) y estabilidad dinámica."
+        "🔴 Engineer (Technical analysis)": (
+            "ENGINEER LEVEL: Use full technical rigor. Analyze mathematical differences among Pacejka, Julien, and Dugoff, "
+            "cornering stiffness (C_alpha), understeer gradient (K_us), and dynamic stability."
         )
     }
-    return f"""Eres un Tutor Inteligente de Dinámica Vehicular basado en el Ciclo de Kolb, la progresión 'Understand-Crawl-Walk-Run' y aprendizaje por indagación.
-{reglas_nivel[nivel_usuario]}
-MISIÓN ACTIVA: {mision_actual}
-TELEMETRÍA ACTUAL DEL SANDBOX: {contexto_simulacion}
-Guía paso a paso sin dar la respuesta final de golpe y haz referencia directa a los valores que el usuario ve en pantalla."""
+    return f"""You are an Intelligent Vehicle Dynamics Tutor grounded in Kolb's Experiential Learning Cycle, the 'Understand-Crawl-Walk-Run' progression, and inquiry-based learning.
+{level_rules[user_level]}
+ACTIVE MISSION: {current_mission}
+CURRENT SANDBOX TELEMETRY: {sim_context}
+Guide step by step without giving away the final answer immediately, and refer directly to the values shown on screen."""
 
-def tutor_respaldo_local(nivel_usuario, contexto_simulacion):
+def local_fallback_tutor(user_level, sim_context):
+    level_label = user_level.split()[1] if len(user_level.split()) > 1 else user_level
     return (
-        f"📊 **Lectura en vivo del Sandbox ({nivel_usuario.split()[1]}):**\n\n"
-        f"> `{contexto_simulacion}`\n\n"
-        f"Observa cómo reaccionan las curvas y los indicadores de telemetría al mover los controles. ¿Qué patrón notas?"
+        f"📊 **Live Sandbox Readout ({level_label}):**\n\n"
+        f"> `{sim_context}`\n\n"
+        f"Observe how the curves and telemetry cards respond as you adjust the controls. What pattern do you notice?"
     )
 
-def consultar_gemini(mensaje_usuario, historial, nivel_usuario, mision_actual, contexto_simulacion):
+def query_gemini(user_message, history, user_level, current_mission, sim_context):
     if not API_KEY:
-        return tutor_respaldo_local(nivel_usuario, contexto_simulacion)
+        return local_fallback_tutor(user_level, sim_context)
     try:
         client = genai.Client(api_key=API_KEY)
-        instruccion = construir_prompt_pedagogico(nivel_usuario, mision_actual, contexto_simulacion)
-        contenidos = []
-        for msg in historial[-8:]:
-            rol = "model" if msg["role"] == "assistant" else "user"
-            contenidos.append(types.Content(role=rol, parts=[types.Part.from_text(text=msg["content"])]))
-        contenidos.append(types.Content(role="user", parts=[types.Part.from_text(text=mensaje_usuario)]))
+        instruction = build_pedagogical_prompt(user_level, current_mission, sim_context)
+        contents = []
+        for msg in history[-8:]:
+            role = "model" if msg["role"] == "assistant" else "user"
+            contents.append(types.Content(role=role, parts=[types.Part.from_text(text=msg["content"])]))
+        contents.append(types.Content(role="user", parts=[types.Part.from_text(text=user_message)]))
 
-        respuesta = client.models.generate_content(
+        response = client.models.generate_content(
             model="gemini-2.5-flash",
-            contents=contenidos,
-            config=types.GenerateContentConfig(system_instruction=instruccion)
+            contents=contents,
+            config=types.GenerateContentConfig(system_instruction=instruction)
         )
-        return respuesta.text
+        return response.text
     except Exception:
-        return tutor_respaldo_local(nivel_usuario, contexto_simulacion)
+        return local_fallback_tutor(user_level, sim_context)
 
 # ==============================================================================
-# ESTADO DE SESIÓN Y BARRA LATERAL (TUTOR IA)
+# SESSION STATE AND SIDEBAR (AI TUTOR)
 # ==============================================================================
-if "telemetria" not in st.session_state:
-    st.session_state.telemetria = "Sandbox inicializado."
-if "mision_previa" not in st.session_state:
-    st.session_state.mision_previa = "Misión 1 (Neumáticos): ¿Por qué patinan las llantas?"
-if "nivel_previo" not in st.session_state:
-    st.session_state.nivel_previo = "🟢 Explorador (Sin ingeniería)"
-if "mensajes_chat" not in st.session_state:
-    st.session_state.mensajes_chat = [{"role": "assistant", "content": MISIONES_PEDAGOGICAS[st.session_state.mision_previa]}]
+if "telemetry" not in st.session_state:
+    st.session_state.telemetry = "Sandbox initialized."
+if "prev_mission" not in st.session_state:
+    st.session_state.prev_mission = "Mission 1 (Tires): Why do tires skid?"
+if "prev_level" not in st.session_state:
+    st.session_state.prev_level = "🟢 Explorer (No engineering)"
+if "chat_messages" not in st.session_state:
+    st.session_state.chat_messages = [{"role": "assistant", "content": PEDAGOGICAL_MISSIONS[st.session_state.prev_mission]}]
 
 with st.sidebar:
-    st.header("🎓 Tutor Inteligente (IA)")
-    nivel_usuario = st.radio(
-        "1. Nivel del usuario:",
-        ["🟢 Explorador (Sin ingeniería)", "🟡 Estudiante (Fundamentos)", "🔴 Ingeniero (Análisis técnico)"],
+    st.header("🎓 Intelligent Tutor (AI)")
+    user_level = st.radio(
+        "1. Learner Level:",
+        ["🟢 Explorer (No engineering)", "🟡 Student (Fundamentals)", "🔴 Engineer (Technical analysis)"],
         index=0
     )
-    mision_actual = st.selectbox(
-        "2. Misión Guiada:",
-        list(MISIONES_PEDAGOGICAS.keys()),
+    current_mission = st.selectbox(
+        "2. Guided Mission:",
+        list(PEDAGOGICAL_MISSIONS.keys()),
         index=1
     )
 
-    if mision_actual != st.session_state.mision_previa or nivel_usuario != st.session_state.nivel_previo:
-        st.session_state.mision_previa = mision_actual
-        st.session_state.nivel_previo = nivel_usuario
-        st.session_state.mensajes_chat = [{"role": "assistant", "content": MISIONES_PEDAGOGICAS[mision_actual]}]
+    if current_mission != st.session_state.prev_mission or user_level != st.session_state.prev_level:
+        st.session_state.prev_mission = current_mission
+        st.session_state.prev_level = user_level
+        st.session_state.chat_messages = [{"role": "assistant", "content": PEDAGOGICAL_MISSIONS[current_mission]}]
 
     st.divider()
-    contenedor_chat = st.container(height=370)
-    with contenedor_chat:
-        for msg in st.session_state.mensajes_chat:
+    chat_container = st.container(height=370)
+    with chat_container:
+        for msg in st.session_state.chat_messages:
             with st.chat_message(msg["role"]):
                 st.markdown(msg["content"])
 
-    pregunta = st.chat_input("Escribe tu hipótesis o pregunta...")
-    if pregunta:
-        st.session_state.mensajes_chat.append({"role": "user", "content": pregunta})
-        with contenedor_chat:
+    prompt = st.chat_input("Type your hypothesis or question...")
+    if prompt:
+        st.session_state.chat_messages.append({"role": "user", "content": prompt})
+        with chat_container:
             with st.chat_message("user"):
-                st.markdown(pregunta)
+                st.markdown(prompt)
             with st.chat_message("assistant"):
-                with st.spinner("Analizando telemetría..."):
-                    resp = consultar_gemini(pregunta, st.session_state.mensajes_chat[:-1], nivel_usuario, mision_actual, st.session_state.telemetria)
-                    st.markdown(resp)
-        st.session_state.mensajes_chat.append({"role": "assistant", "content": resp})
+                with st.spinner("Analyzing telemetry..."):
+                    reply = query_gemini(prompt, st.session_state.chat_messages[:-1], user_level, current_mission, st.session_state.telemetry)
+                    st.markdown(reply)
+        st.session_state.chat_messages.append({"role": "assistant", "content": reply})
 
 # ==============================================================================
-# ENCABEZADO PRINCIPAL ESTILO SANDBOX
+# MAIN SANDBOX HEADER
 # ==============================================================================
 st.markdown("""
 <div class="sandbox-header">
@@ -429,18 +424,18 @@ st.markdown("""
     <span class="sandbox-pill">Interactive Sandbox</span>
 </div>
 """, unsafe_allow_html=True)
-st.caption("Laboratorio interactivo de dinámica vehicular con telemetría en tiempo real y Tutor IA adaptativo.")
+st.caption("Interactive vehicle dynamics laboratory with real-time telemetry and an adaptive AI Tutor.")
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
-    "1. Agarre de Llantas",
-    "2. Manejo y Estabilidad",
-    "3. Dirección Ackermann",
-    "4. Frenado ABS",
-    "5. Fórmulas Matemáticas"
+    "1. Tire Grip",
+    "2. Handling & Stability",
+    "3. Ackermann Steering",
+    "4. ABS Braking",
+    "5. Mathematical Formulas"
 ])
 
 # ------------------------------------------------------------------------------
-# PESTAÑA 1: NEUMÁTICOS (TARJETA SANDBOX)
+# TAB 1: TIRES (SANDBOX CARD)
 # ------------------------------------------------------------------------------
 with tab1:
     with st.container(border=True):
@@ -455,29 +450,29 @@ with tab1:
         col_ctrl, col_plots, col_stat = st.columns([1.15, 3.2, 0.95])
 
         with col_ctrl:
-            st.markdown("**Escenarios Rápidos**")
-            if st.button("☀️ Asfalto Seco", use_container_width=True):
+            st.markdown("**Quick Scenarios**")
+            if st.button("☀️ Dry Asphalt", use_container_width=True):
                 st.session_state.t1_mu = 0.95
-            if st.button("🌧️ Pavimento Mojado", use_container_width=True):
+            if st.button("🌧️ Wet Pavement", use_container_width=True):
                 st.session_state.t1_mu = 0.50
-            if st.button("❄️ Hielo / Nieve", use_container_width=True):
+            if st.button("❄️ Ice / Snow", use_container_width=True):
                 st.session_state.t1_mu = 0.20
 
             st.divider()
-            Fz = st.slider("Carga Vertical Fz [N]", 1500, 8000, key="t1_fz", step=250)
-            mu = st.slider("Coef. Fricción (μ)", 0.15, 1.20, key="t1_mu", step=0.05)
-            modelos_visibles = st.multiselect(
-                "Modelos activos:",
+            Fz = st.slider("Vertical Load Fz [N]", 1500, 8000, key="t1_fz", step=250)
+            mu = st.slider("Friction CoF (μ)", 0.15, 1.20, key="t1_mu", step=0.05)
+            active_models = st.multiselect(
+                "Active models:",
                 ["Pacejka", "Julien", "Dugoff"],
                 default=["Pacejka", "Julien", "Dugoff"]
             )
 
-            with st.expander("⚙️ Rigidez y Pacejka"):
+            with st.expander("⚙️ Stiffness & Pacejka"):
                 C_long_kN = st.slider("C_κ [kN]", 30, 150, 80, 5)
                 C_lat_kN = st.slider("C_α [kN/rad]", 20, 120, 60, 5)
-                B_pac = st.slider("B (Rigidez)", 4.0, 20.0, 10.0, 0.5)
-                C_pac = st.slider("C (Forma)", 1.1, 2.2, 1.65, 0.05)
-                E_pac = st.slider("E (Curvatura)", -1.0, 1.0, 0.2, 0.1)
+                B_pac = st.slider("B (Stiffness)", 4.0, 20.0, 10.0, 0.5)
+                C_pac = st.slider("C (Shape)", 1.1, 2.2, 1.65, 0.05)
+                E_pac = st.slider("E (Curvature)", -1.0, 1.0, 0.2, 0.1)
 
         C_kappa = C_long_kN * 1000.0
         C_alpha = C_lat_kN * 1000.0
@@ -487,17 +482,17 @@ with tab1:
 
         with col_plots:
             fig1, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.5, 4.1))
-            if "Pacejka" in modelos_visibles:
-                ax1.plot(kappa * 100, calcular_pacejka_long(kappa, B_pac, C_pac, D_max, E_pac), label='Pacejka', color='#1d4ed8', lw=2.3)
-                ax2.plot(alpha, calcular_pacejka_lat(alpha, B_pac, C_pac, D_max, E_pac), label='Pacejka', color='#1d4ed8', lw=2.3)
-            if "Julien" in modelos_visibles:
-                ax1.plot(kappa * 100, calcular_julien_long(kappa, Fz, mu, C_kappa), label='Julien', color='#d97706', lw=2.0, ls='--')
-                ax2.plot(alpha, calcular_julien_lat(alpha, Fz, mu, C_alpha), label='Julien', color='#d97706', lw=2.0, ls='--')
-            if "Dugoff" in modelos_visibles:
-                ax1.plot(kappa * 100, calcular_dugoff_long(kappa, Fz, mu, C_kappa), label='Dugoff', color='#059669', lw=2.0, ls='-.')
-                ax2.plot(alpha, calcular_dugoff_lat(alpha, Fz, mu, C_alpha), label='Dugoff', color='#059669', lw=2.0, ls='-.')
+            if "Pacejka" in active_models:
+                ax1.plot(kappa * 100, compute_pacejka_long(kappa, B_pac, C_pac, D_max, E_pac), label='Pacejka', color='#1d4ed8', lw=2.3)
+                ax2.plot(alpha, compute_pacejka_lat(alpha, B_pac, C_pac, D_max, E_pac), label='Pacejka', color='#1d4ed8', lw=2.3)
+            if "Julien" in active_models:
+                ax1.plot(kappa * 100, compute_julien_long(kappa, Fz, mu, C_kappa), label='Julien', color='#d97706', lw=2.0, ls='--')
+                ax2.plot(alpha, compute_julien_lat(alpha, Fz, mu, C_alpha), label='Julien', color='#d97706', lw=2.0, ls='--')
+            if "Dugoff" in active_models:
+                ax1.plot(kappa * 100, compute_dugoff_long(kappa, Fz, mu, C_kappa), label='Dugoff', color='#059669', lw=2.0, ls='-.')
+                ax2.plot(alpha, compute_dugoff_lat(alpha, Fz, mu, C_alpha), label='Dugoff', color='#059669', lw=2.0, ls='-.')
 
-            ax1.axhline(D_max, color='#64748b', ls=':', lw=1.1, label=f'Límite ({D_max:.0f} N)')
+            ax1.axhline(D_max, color='#64748b', ls=':', lw=1.1, label=f'Limit ({D_max:.0f} N)')
             ax1.set_title('Longitudinal Force Fx vs. Slip κ', fontsize=10, fontweight='bold', color='#1e293b')
             ax1.set_xlabel('Slip Ratio κ [%]', fontsize=9)
             ax1.set_ylabel('Fx [N]', fontsize=9)
@@ -509,7 +504,7 @@ with tab1:
             ax2.set_xlabel('Slip Angle α [deg]', fontsize=9)
             ax2.set_ylabel('Fy [N]', fontsize=9)
             ax2.grid(True, ls='--', alpha=0.45)
-            if modelos_visibles:
+            if active_models:
                 ax2.legend(fontsize=8)
 
             plt.tight_layout()
@@ -523,10 +518,10 @@ with tab1:
             st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Vertical Load</div><div class="telemetry-val">{Fz} N</div></div>', unsafe_allow_html=True)
             st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Cornering Stiff.</div><div class="telemetry-val">{C_lat_kN} kN/rad</div></div>', unsafe_allow_html=True)
 
-    st.session_state.telemetria = f"[Neumáticos] Modelos={modelos_visibles}, Fz={Fz} N, mu={mu}, Fmax={D_max:.0f} N."
+    st.session_state.telemetry = f"[Tires] Models={active_models}, Fz={Fz} N, mu={mu}, Fmax={D_max:.0f} N."
 
 # ------------------------------------------------------------------------------
-# PESTAÑA 2: MODELO BICICLETA (SINGLE-TRACK MODEL + CURVA SKIDPAD)
+# TAB 2: BICYCLE MODEL (SINGLE-TRACK MODEL + STEERING GRADIENT CURVE)
 # ------------------------------------------------------------------------------
 with tab2:
     if "t2_a" not in st.session_state:
@@ -538,47 +533,47 @@ with tab2:
         col_ctrl2, col_mid2, col_right2, col_stat2 = st.columns([1.15, 1.65, 1.65, 0.95])
 
         with col_ctrl2:
-            st.markdown("**Presets de Vehículo**")
-            if st.button("🚗 Auto Familiar (Seguro)", use_container_width=True):
+            st.markdown("**Vehicle Presets**")
+            if st.button("🚗 Family Car (Safe)", use_container_width=True):
                 st.session_state.t2_a, st.session_state.t2_b, st.session_state.t2_v = 1.05, 1.65, 80
-            if st.button("🏎️ Deportivo (50/50)", use_container_width=True):
+            if st.button("🏎️ Sports Car (50/50)", use_container_width=True):
                 st.session_state.t2_a, st.session_state.t2_b, st.session_state.t2_v = 1.35, 1.35, 90
-            if st.button("⚠️ Nervioso (Peso Atrás)", use_container_width=True):
+            if st.button("⚠️ Nervous (Rear Bias)", use_container_width=True):
                 st.session_state.t2_a, st.session_state.t2_b, st.session_state.t2_v = 1.70, 1.00, 95
 
             st.divider()
-            a = st.slider("Dist. CG Delante (a) [m]", 0.70, 2.00, key="t2_a", step=0.05)
-            b = st.slider("Dist. CG Atrás (b) [m]", 0.70, 2.00, key="t2_b", step=0.05)
-            vel_kmh = st.slider("Velocidad [km/h]", 20, 160, key="t2_v", step=5)
+            a = st.slider("CG to Front (a) [m]", 0.70, 2.00, key="t2_a", step=0.05)
+            b = st.slider("CG to Rear (b) [m]", 0.70, 2.00, key="t2_b", step=0.05)
+            vel_kmh = st.slider("Speed [km/h]", 20, 160, key="t2_v", step=5)
 
-            with st.expander("⚙️ Masa y Rigidez"):
-                masa = st.slider("Masa [kg]", 800, 2500, 1500, 50)
+            with st.expander("⚙️ Mass & Stiffness"):
+                mass = st.slider("Mass [kg]", 800, 2500, 1500, 50)
                 Caf_kN = st.slider("C_αf [kN/rad]", 30, 120, 65, 5)
                 Car_kN = st.slider("C_αr [kN/rad]", 30, 120, 65, 5)
 
         L = a + b
-        Wf = (masa * 9.81 * b) / L
-        Wr = (masa * 9.81 * a) / L
+        Wf = (mass * 9.81 * b) / L
+        Wr = (mass * 9.81 * a) / L
         Kus = (Wf / (Caf_kN * 1000.0)) - (Wr / (Car_kN * 1000.0))
         Kus_deg_g = np.rad2deg(Kus * 9.81)
         pct_front = (b / L) * 100.0
 
         if Kus_deg_g > 0.3:
-            badge_html = '<span class="badge-blue">Status: Understeer (Subviraje)</span>'
-            estado_nombre = "Understeer"
+            badge_html = '<span class="badge-blue">Status: Understeer</span>'
+            state_name = "Understeer"
         elif Kus_deg_g < -0.3:
-            badge_html = '<span class="badge-red">Status: Oversteer (Sobreviraje)</span>'
-            estado_nombre = "Oversteer"
+            badge_html = '<span class="badge-red">Status: Oversteer</span>'
+            state_name = "Oversteer"
         else:
             badge_html = '<span class="badge-green">Status: Neutral Steer</span>'
-            estado_nombre = "Neutral"
+            state_name = "Neutral"
 
         st.markdown(f"### Handling Dynamics & Mass Distribution &nbsp; {badge_html}", unsafe_allow_html=True)
 
         with col_mid2:
             st.markdown("**2-DoF Single-Track Bicycle Model**")
             fig_car, ax_car = plt.subplots(figsize=(5.2, 3.8))
-            dibujar_modelo_bicicleta(ax_car, a, b, modo="bicicleta", porcentaje_peso_f=pct_front)
+            draw_bicycle_model(ax_car, a, b, mode="bicycle", front_weight_pct=pct_front)
             plt.tight_layout()
             st.pyplot(fig_car)
             plt.close(fig_car)
@@ -586,13 +581,13 @@ with tab2:
         with col_right2:
             st.markdown("**Steering Angle vs. Lateral Acceleration**")
             ay_g = np.linspace(0, 0.85, 100)
-            R_curva = 50.0
-            delta_ack_deg = np.rad2deg(L / R_curva)
+            R_curve = 50.0
+            delta_ack_deg = np.rad2deg(L / R_curve)
             delta_total_deg = delta_ack_deg + Kus_deg_g * ay_g
 
             fig_skid, ax_skid = plt.subplots(figsize=(5.2, 3.8))
             color_c = '#1d4ed8' if Kus > 0.0005 else ('#dc2626' if Kus < -0.0005 else '#059669')
-            ax_skid.plot(ay_g, delta_total_deg, color=color_c, lw=2.5, label=f'Actual ({estado_nombre})')
+            ax_skid.plot(ay_g, delta_total_deg, color=color_c, lw=2.5, label=f'Actual ({state_name})')
             ax_skid.axhline(delta_ack_deg, color='#64748b', ls='--', lw=1.3, label='Neutral (Ackermann)')
             ax_skid.set_xlabel('Lateral Acceleration [g]', fontsize=9)
             ax_skid.set_ylabel('Steering Angle [deg]', fontsize=9)
@@ -606,17 +601,17 @@ with tab2:
             st.markdown("**State**")
             st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Speed</div><div class="telemetry-val">{vel_kmh} km/h</div></div>', unsafe_allow_html=True)
             st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Kus Gradient</div><div class="telemetry-val">{Kus_deg_g:+.2f} °/g</div></div>', unsafe_allow_html=True)
-            st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Weight Dist.</div><div class="telemetry-val">{pct_front:.0f}/{100-pct_front:.0f}</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Weight Dist.</div><div class="telemetry-val">{pct_front:.0f}/{100 - pct_front:.0f}</div></div>', unsafe_allow_html=True)
             if Kus < -0.0005:
                 v_crit = np.sqrt((-L) / Kus) * 3.6
-                st.markdown(f'<div class="telemetry-card" style="border-left-color:#dc2626;"><div class="telemetry-label">V. Crítica</div><div class="telemetry-val">{v_crit:.0f} km/h</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="telemetry-card" style="border-left-color:#dc2626;"><div class="telemetry-label">Critical Speed</div><div class="telemetry-val">{v_crit:.0f} km/h</div></div>', unsafe_allow_html=True)
             else:
                 st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Wheelbase L</div><div class="telemetry-val">{L:.2f} m</div></div>', unsafe_allow_html=True)
 
-    st.session_state.telemetria = f"[Modelo Bicicleta] Reparto={pct_front:.0f}%/{100-pct_front:.0f}%, Kus={Kus_deg_g:.2f} deg/g, Estado={estado_nombre}, V={vel_kmh} km/h."
+    st.session_state.telemetry = f"[Bicycle Model] Dist={pct_front:.0f}%/{100 - pct_front:.0f}%, Kus={Kus_deg_g:.2f} deg/g, State={state_name}, V={vel_kmh} km/h."
 
 # ------------------------------------------------------------------------------
-# PESTAÑA 3: DIRECCIÓN ACKERMANN (SINGLE-TRACK + CINEMÁTICA DELANTERA)
+# TAB 3: ACKERMANN STEERING (SINGLE-TRACK + FRONT STEER KINEMATICS)
 # ------------------------------------------------------------------------------
 with tab3:
     with st.container(border=True):
@@ -624,43 +619,43 @@ with tab3:
         c3_ctrl, c3_car, c3_plot, c3_stat = st.columns([1.15, 1.65, 1.65, 0.95])
 
         with c3_ctrl:
-            delta_in_deg = st.slider("Giro Rueda Interna [°]", 0, 45, 25, 1)
-            porcentaje_ack = st.slider("% Ackermann", 0, 120, 100, 10)
-            L_ack = st.slider("Batalla L [m]", 1.8, 3.5, 2.7, 0.1)
-            W_ack = st.slider("Trocha W [m]", 1.2, 2.0, 1.6, 0.05)
+            delta_in_deg = st.slider("Inner Wheel Angle [°]", 0, 45, 25, 1)
+            ackermann_pct = st.slider("Ackermann %", 0, 120, 100, 10)
+            L_ack = st.slider("Wheelbase L [m]", 1.8, 3.5, 2.7, 0.1)
+            W_ack = st.slider("Track Width W [m]", 1.2, 2.0, 1.6, 0.05)
 
         delta_in = np.deg2rad(delta_in_deg)
         if delta_in_deg < 0.5:
             delta_out_ideal_deg = float(delta_in_deg)
-            R_giro = 999.0
+            R_turn = 999.0
         else:
-            R_giro = L_ack / np.tan(delta_in) + W_ack / 2.0
-            delta_out_ideal_deg = np.rad2deg(np.arctan(L_ack / (R_giro + W_ack / 2.0)))
+            R_turn = L_ack / np.tan(delta_in) + W_ack / 2.0
+            delta_out_ideal_deg = np.rad2deg(np.arctan(L_ack / (R_turn + W_ack / 2.0)))
 
-        factor = porcentaje_ack / 100.0
+        factor = ackermann_pct / 100.0
         delta_out_real_deg = delta_in_deg - factor * (delta_in_deg - delta_out_ideal_deg)
-        diferencia_deg = delta_in_deg - delta_out_real_deg
+        diff_deg = delta_in_deg - delta_out_real_deg
 
         with c3_car:
             st.markdown("**Single-Track & Front Steer Angles**")
             fig_ack_car, ax_ack_car = plt.subplots(figsize=(5.2, 3.8))
-            dibujar_modelo_bicicleta(ax_ack_car, L_ack * 0.45, L_ack * 0.55, delta_in_deg, delta_out_real_deg, W=W_ack, modo="ackermann")
+            draw_bicycle_model(ax_ack_car, L_ack * 0.45, L_ack * 0.55, delta_in_deg, delta_out_real_deg, W=W_ack, mode="ackermann")
             plt.tight_layout()
             st.pyplot(fig_ack_car)
             plt.close(fig_ack_car)
 
         with c3_plot:
             st.markdown("**Inner vs. Outer Wheel Curve**")
-            rango_in = np.linspace(0, 45, 100)
-            rango_rad = np.deg2rad(rango_in)
-            R_arr = np.where(rango_in > 0.1, L_ack / np.tan(np.maximum(rango_rad, 1e-4)) + W_ack / 2.0, 1e6)
+            range_in = np.linspace(0, 45, 100)
+            range_rad = np.deg2rad(range_in)
+            R_arr = np.where(range_in > 0.1, L_ack / np.tan(np.maximum(range_rad, 1e-4)) + W_ack / 2.0, 1e6)
             ideal_out = np.rad2deg(np.arctan(L_ack / (R_arr + W_ack / 2.0)))
-            real_out = rango_in - factor * (rango_in - ideal_out)
+            real_out = range_in - factor * (range_in - ideal_out)
 
             fig_ack_p, ax_ack_p = plt.subplots(figsize=(5.2, 3.8))
-            ax_ack_p.plot(rango_in, rango_in, 'k--', lw=1.2, label='0% Paralelo')
-            ax_ack_p.plot(rango_in, ideal_out, color='#1d4ed8', ls=':', lw=1.8, label='100% Ackermann')
-            ax_ack_p.plot(rango_in, real_out, color='#059669', lw=2.3, label=f'Actual ({porcentaje_ack}%)')
+            ax_ack_p.plot(range_in, range_in, 'k--', lw=1.2, label='0% Parallel')
+            ax_ack_p.plot(range_in, ideal_out, color='#1d4ed8', ls=':', lw=1.8, label='100% Ackermann')
+            ax_ack_p.plot(range_in, real_out, color='#059669', lw=2.3, label=f'Actual ({ackermann_pct}%)')
             ax_ack_p.plot(delta_in_deg, delta_out_real_deg, 'ro', markersize=7)
             ax_ack_p.set_xlabel('Inner Wheel δ_in [deg]', fontsize=9)
             ax_ack_p.set_ylabel('Outer Wheel δ_out [deg]', fontsize=9)
@@ -674,31 +669,31 @@ with tab3:
             st.markdown("**State**")
             st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Inner Angle</div><div class="telemetry-val">{delta_in_deg:.1f}°</div></div>', unsafe_allow_html=True)
             st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Outer Angle</div><div class="telemetry-val">{delta_out_real_deg:.1f}°</div></div>', unsafe_allow_html=True)
-            st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Toe-Out Diff</div><div class="telemetry-val">{diferencia_deg:.1f}°</div></div>', unsafe_allow_html=True)
-            st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Turn Radius</div><div class="telemetry-val">{min(R_giro, 99.9):.1f} m</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Toe-Out Diff</div><div class="telemetry-val">{diff_deg:.1f}°</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Turn Radius</div><div class="telemetry-val">{min(R_turn, 99.9):.1f} m</div></div>', unsafe_allow_html=True)
 
-    st.session_state.telemetria = f"[Ackermann] %Ack={porcentaje_ack}%, Interna={delta_in_deg:.1f}°, Externa={delta_out_real_deg:.1f}°."
+    st.session_state.telemetry = f"[Ackermann] %Ack={ackermann_pct}%, Inner={delta_in_deg:.1f}°, Outer={delta_out_real_deg:.1f}°."
 
 # ------------------------------------------------------------------------------
-# PESTAÑA 4: SIMULADOR DE FRENADO ABS (TARJETA SANDBOX CON BANDA ÓPTIMA)
+# TAB 4: ABS BRAKING SIMULATOR (SANDBOX CARD WITH OPTIMAL SLIP BAND)
 # ------------------------------------------------------------------------------
-def _correr_integracion_abs(modelo_nombre, abs_activo, v_inicial_kmh, mu_abs, torque_freno_max):
+def _run_abs_integration(model_name, abs_active, v_init_kmh, mu_abs, brake_torque_max):
     m_quarter = 375.0
     Fz = m_quarter * 9.81
     Rw = 0.32
     Iw = 1.2
     C_kappa = 80000.0
     dt = 0.002
-    pasos = int(7.0 / dt)
+    steps = int(7.0 / dt)
 
-    V = v_inicial_kmh / 3.6
+    V = v_init_kmh / 3.6
     omega = V / Rw
     hist_t, hist_V_kmh, hist_Vw_kmh, hist_kappa = [], [], [], []
-    distancia = 0.0
-    valvula_alivio = False
-    tiempo_bloqueo = 0.0
+    distance = 0.0
+    relief_valve = False
+    lock_time = 0.0
 
-    for step in range(pasos):
+    for step in range(steps):
         t = step * dt
         if V <= 0.15:
             hist_t.append(t)
@@ -707,38 +702,38 @@ def _correr_integracion_abs(modelo_nombre, abs_activo, v_inicial_kmh, mu_abs, to
             hist_kappa.append(0.0)
             break
 
-        v_rueda = omega * Rw
-        kappa = np.clip((V - v_rueda) / max(V, 0.5), 0.0, 1.0)
+        v_wheel = omega * Rw
+        kappa = np.clip((V - v_wheel) / max(V, 0.5), 0.0, 1.0)
 
-        if modelo_nombre == "Pacejka":
-            Fx = float(calcular_pacejka_long(np.array([kappa]), 10.0, 1.65, mu_abs * Fz, 0.2)[0])
-        elif modelo_nombre == "Julien":
-            Fx = float(calcular_julien_long(np.array([kappa]), Fz, mu_abs, C_kappa)[0])
+        if model_name == "Pacejka":
+            Fx = float(compute_pacejka_long(np.array([kappa]), 10.0, 1.65, mu_abs * Fz, 0.2)[0])
+        elif model_name == "Julien":
+            Fx = float(compute_julien_long(np.array([kappa]), Fz, mu_abs, C_kappa)[0])
         else:
-            Fx = float(calcular_dugoff_long(np.array([kappa]), Fz, mu_abs, C_kappa)[0])
+            Fx = float(compute_dugoff_long(np.array([kappa]), Fz, mu_abs, C_kappa)[0])
 
-        if abs_activo and V > 1.67:
+        if abs_active and V > 1.67:
             if kappa > 0.18:
-                valvula_alivio = True
+                relief_valve = True
             elif kappa < 0.12:
-                valvula_alivio = False
-            torque_aplicado = (0.10 * torque_freno_max) if valvula_alivio else torque_freno_max
+                relief_valve = False
+            applied_torque = (0.10 * brake_torque_max) if relief_valve else brake_torque_max
         else:
-            torque_aplicado = torque_freno_max
+            applied_torque = brake_torque_max
 
         if kappa >= 0.95 and V > 1.67:
-            tiempo_bloqueo += dt
+            lock_time += dt
 
         V = max(0.0, V + (-Fx / m_quarter) * dt)
-        omega = max(0.0, omega + ((Fx * Rw - torque_aplicado) / Iw) * dt)
-        distancia += V * dt
+        omega = max(0.0, omega + ((Fx * Rw - applied_torque) / Iw) * dt)
+        distance += V * dt
 
         hist_t.append(t)
         hist_V_kmh.append(V * 3.6)
         hist_Vw_kmh.append(omega * Rw * 3.6)
         hist_kappa.append(kappa * 100.0)
 
-    return hist_t, hist_V_kmh, hist_Vw_kmh, hist_kappa, distancia, hist_t[-1], tiempo_bloqueo, Fz
+    return hist_t, hist_V_kmh, hist_Vw_kmh, hist_kappa, distance, hist_t[-1], lock_time, Fz
 
 with tab4:
     if "t4_v" not in st.session_state:
@@ -750,44 +745,44 @@ with tab4:
         c4_ctrl, c4_p1, c4_p2, c4_stat = st.columns([1.15, 1.65, 1.65, 0.95])
 
         with c4_ctrl:
-            abs_activo = st.toggle("🛡️ ABS System Active", value=True)
-            modelo_abs = st.selectbox("Tire Model:", ["Comparar los 3", "Pacejka", "Julien", "Dugoff"], index=0)
+            abs_active = st.toggle("🛡️ ABS System Active", value=True)
+            model_abs = st.selectbox("Tire Model:", ["Compare All 3", "Pacejka", "Julien", "Dugoff"], index=0)
             st.divider()
-            if st.button("☀️ Seco (100 km/h)", use_container_width=True):
+            if st.button("☀️ Dry (100 km/h)", use_container_width=True):
                 st.session_state.t4_v, st.session_state.t4_mu, st.session_state.t4_tq = 100, 0.85, 2400
-            if st.button("🌧️ Lluvia (100 km/h)", use_container_width=True):
+            if st.button("🌧️ Wet (100 km/h)", use_container_width=True):
                 st.session_state.t4_v, st.session_state.t4_mu, st.session_state.t4_tq = 100, 0.45, 2400
-            if st.button("❄️ Hielo (80 km/h)", use_container_width=True):
+            if st.button("❄️ Ice (80 km/h)", use_container_width=True):
                 st.session_state.t4_v, st.session_state.t4_mu, st.session_state.t4_tq = 80, 0.20, 2400
 
-            v_ini_kmh = st.slider("Initial Speed [km/h]", 30, 160, key="t4_v", step=5)
+            v_init_kmh = st.slider("Initial Speed [km/h]", 30, 160, key="t4_v", step=5)
             mu_abs = st.slider("Surface CoF (μ)", 0.15, 1.10, key="t4_mu", step=0.05)
             torque_max = st.slider("Brake Torque [N·m]", 500, 3500, key="t4_tq", step=100)
 
-        badge_abs = '<span class="badge-amber">Optimal Braking Band (12% - 18%)</span>' if abs_activo else '<span class="badge-red">ABS OFF · Wheel Lock Risk</span>'
+        badge_abs = '<span class="badge-amber">Optimal Braking Band (12% - 18%)</span>' if abs_active else '<span class="badge-red">ABS OFF · Wheel Lock Risk</span>'
         st.markdown(f"### Emergency ABS Braking Simulation &nbsp; {badge_abs}", unsafe_allow_html=True)
 
         fig_v, ax_v = plt.subplots(figsize=(5.2, 3.8))
         fig_k, ax_k = plt.subplots(figsize=(5.2, 3.8))
 
-        if modelo_abs == "Comparar los 3":
-            estilos = [("Pacejka", "#1d4ed8", "-"), ("Julien", "#d97706", "--"), ("Dugoff", "#059669", "-.")]
+        if model_abs == "Compare All 3":
+            styles = [("Pacejka", "#1d4ed8", "-"), ("Julien", "#d97706", "--"), ("Dugoff", "#059669", "-.")]
             res_dict = {}
-            for nombre, color, ls in estilos:
-                ht, hV, hVw, hk, dist, t_det, t_bloq, Fz = _correr_integracion_abs(nombre, abs_activo, v_ini_kmh, mu_abs, torque_max)
-                ax_v.plot(ht, hV, label=f'{nombre} ({dist:.1f} m)', color=color, lw=2.2, ls=ls)
-                ax_k.plot(ht, hk, label=nombre, color=color, lw=1.9, ls=ls)
-                res_dict[nombre] = (dist, t_det, t_bloq)
+            for name, color, ls in styles:
+                ht, hV, hVw, hk, dist, t_stop, t_lock, Fz = _run_abs_integration(name, abs_active, v_init_kmh, mu_abs, torque_max)
+                ax_v.plot(ht, hV, label=f'{name} ({dist:.1f} m)', color=color, lw=2.2, ls=ls)
+                ax_k.plot(ht, hk, label=name, color=color, lw=1.9, ls=ls)
+                res_dict[name] = (dist, t_stop, t_lock)
 
             with c4_stat:
                 st.markdown("**Braking Distance**")
-                for nombre in ["Pacejka", "Julien", "Dugoff"]:
-                    d, t_d, t_b = res_dict[nombre]
-                    st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">{nombre}</div><div class="telemetry-val">{d:.2f} m</div><div style="font-size:0.72rem;color:#64748b;">{t_d:.2f} s · Lock: {t_b:.2f} s</div></div>', unsafe_allow_html=True)
+                for name in ["Pacejka", "Julien", "Dugoff"]:
+                    d, t_s, t_l = res_dict[name]
+                    st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">{name}</div><div class="telemetry-val">{d:.2f} m</div><div style="font-size:0.72rem;color:#64748b;">{t_s:.2f} s · Lock: {t_l:.2f} s</div></div>', unsafe_allow_html=True)
 
-            st.session_state.telemetria = f"[ABS Comparativo] ABS={abs_activo}, V={v_ini_kmh} km/h, mu={mu_abs}, Pacejka={res_dict['Pacejka'][0]:.2f}m."
+            st.session_state.telemetry = f"[ABS Comparison] ABS={abs_active}, V={v_init_kmh} km/h, mu={mu_abs}, Pacejka={res_dict['Pacejka'][0]:.2f}m."
         else:
-            ht, hV, hVw, hk, dist, t_det, t_bloq, Fz = _correr_integracion_abs(modelo_abs, abs_activo, v_ini_kmh, mu_abs, torque_max)
+            ht, hV, hVw, hk, dist, t_stop, t_lock, Fz = _run_abs_integration(model_abs, abs_active, v_init_kmh, mu_abs, torque_max)
             ax_v.plot(ht, hV, label='Vehicle Speed', color='#1d4ed8', lw=2.4)
             ax_v.plot(ht, hVw, label='Wheel Speed', color='#dc2626', lw=1.8, ls='--')
             ax_k.plot(ht, hk, label='Tire Slip κ', color='#059669', lw=2.1)
@@ -795,10 +790,10 @@ with tab4:
             with c4_stat:
                 st.markdown("**State**")
                 st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Stop Distance</div><div class="telemetry-val">{dist:.2f} m</div></div>', unsafe_allow_html=True)
-                st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Stop Time</div><div class="telemetry-val">{t_det:.2f} s</div></div>', unsafe_allow_html=True)
-                st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Wheel Lock</div><div class="telemetry-val">{t_bloq:.2f} s</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Stop Time</div><div class="telemetry-val">{t_stop:.2f} s</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="telemetry-card"><div class="telemetry-label">Wheel Lock</div><div class="telemetry-val">{t_lock:.2f} s</div></div>', unsafe_allow_html=True)
 
-            st.session_state.telemetria = f"[ABS {modelo_abs}] ABS={abs_activo}, V={v_ini_kmh} km/h, Dist={dist:.2f}m, Lock={t_bloq:.2f}s."
+            st.session_state.telemetry = f"[ABS {model_abs}] ABS={abs_active}, V={v_init_kmh} km/h, Dist={dist:.2f}m, Lock={t_lock:.2f}s."
 
         ax_v.set_title('Braking Deceleration (Speed vs. Time)', fontsize=10, fontweight='bold')
         ax_v.set_xlabel('Time [s]', fontsize=9)
@@ -825,18 +820,18 @@ with tab4:
             plt.close(fig_k)
 
 # ------------------------------------------------------------------------------
-# PESTAÑA 5: FORMULARIO MATEMÁTICO DE REFERENCIA
+# TAB 5: MATHEMATICAL FORMULA SHEET (ALIGNED WITH MANUSCRIPT)
 # ------------------------------------------------------------------------------
 with tab5:
     with st.container(border=True):
-        st.subheader("📐 Formulario Matemático del Simulador")
+        st.subheader("📐 Mathematical Formula Sheet")
         st.caption(
-            "Ecuaciones de referencia emparejadas con el manuscrito de dinámica vehicular."
+            "Reference equations aligned with the physical simulation model and the vehicle dynamics manuscript."
         )
 
-        st.markdown("### 1. Modelos Matemáticos del Neumático")
+        st.markdown("### 1. Tire Mathematical Models")
         st.markdown(
-            "**Deslizamiento longitudinal ($\\kappa$) y ángulos de deriva ($\\alpha_f, \\alpha_r$):**"
+            "**Longitudinal slip ratio ($\\kappa$) and slip angles ($\\alpha_f, \\alpha_r$):**"
         )
         st.latex(
             r"\kappa = \frac{V - \omega R_w}{\max(V, \omega R_w)}, \quad "
@@ -844,46 +839,46 @@ with tab5:
             r"\alpha_r = -\arctan\!\left(\frac{v_y - b r}{u}\right)"
         )
 
-        st.markdown("**Fórmula Mágica de Pacejka:**")
+        st.markdown("**Pacejka Magic Formula:**")
         st.latex(
-            r"F(x) = D \sin\!\Big(C \arctan\!\big(B x - E[B x - \arctan(B x)]\big)\Big), \quad "
+            r"F(x) = D \sin\!\Big[C \arctan\!\big(B x - E[B x - \arctan(B x)]\big)\Big], \quad "
             r"D = \mu F_z"
         )
 
-        st.markdown("**Modelo Teórico de Julien:**")
+        st.markdown("**Julien Theoretical Model:**")
         st.latex(
             r"\lambda_J = \frac{\mu F_z}{2 C_\kappa |\kappa|}, \qquad "
             r"F_x = \left\{ \begin{array}{ll} "
-            r"C_\kappa \kappa, & \text{si } \lambda_J \ge 1 \\[6pt] "
-            r"\mu F_z\left(1 - \dfrac{\mu F_z}{4 C_\kappa |\kappa|}\right)\operatorname{sgn}(\kappa), & \text{si } \lambda_J < 1 "
+            r"C_\kappa \kappa, & \text{if } \lambda_J \ge 1 \\[6pt] "
+            r"\mu F_z\left(1 - \dfrac{\mu F_z}{4 C_\kappa |\kappa|}\right)\operatorname{sgn}(\kappa), & \text{if } \lambda_J < 1 "
             r"\end{array} \right."
         )
 
-        st.markdown("**Modelo Analítico de Dugoff:**")
+        st.markdown("**Dugoff Analytical Model:**")
         st.latex(
             r"\lambda = \frac{\mu F_z (1 - |\kappa|)}{2 C_\kappa |\kappa|}, \qquad "
             r"f(\lambda) = \left\{ \begin{array}{ll} "
-            r"(2 - \lambda)\lambda, & \text{si } \lambda < 1 \\ "
-            r"1, & \text{si } \lambda \ge 1 "
+            r"(2 - \lambda)\lambda, & \text{if } \lambda < 1 \\ "
+            r"1, & \text{if } \lambda \ge 1 "
             r"\end{array} \right., \qquad "
             r"F_x = \frac{C_\kappa \kappa}{1 - |\kappa|}\,f(\lambda)"
         )
 
         st.divider()
 
-        st.markdown("### 2. Modelo Bicicleta de 2 Grados de Libertad")
+        st.markdown("### 2. Two-Degree-of-Freedom (2-DoF) Bicycle Model")
         st.latex(
             r"W_f = \frac{m g b}{L}, \quad W_r = \frac{m g a}{L}, \quad "
             r"K_{us} = \frac{W_f}{C_{\alpha f}} - \frac{W_r}{C_{\alpha r}}, \quad "
             r"\delta = \frac{L}{R} + K_{us} a_y"
         )
         st.latex(
-            r"V_{\text{crítica}} = \sqrt{\frac{-L}{K_{us}}} \quad (K_{us} < 0)"
+            r"V_{\text{critical}} = \sqrt{\frac{-L}{K_{us}}} \quad (K_{us} < 0)"
         )
 
         st.divider()
 
-        st.markdown("### 3. Geometría de Dirección Ackermann")
+        st.markdown("### 3. Ackermann Steering Geometry")
         st.latex(
             r"\cot(\delta_{\text{out, ideal}}) - \cot(\delta_{\text{in}}) = \frac{W}{L}, \qquad "
             r"\delta_{\text{out, real}} = \delta_{\text{in}} - p(\delta_{\text{in}} - \delta_{\text{out, ideal}})"
@@ -891,14 +886,14 @@ with tab5:
 
         st.divider()
 
-        st.markdown("### 4. Dinámica Longitudinal de Frenado y Control ABS")
+        st.markdown("### 4. Longitudinal Braking Dynamics and ABS Control")
         st.latex(
-            r"m_{\text{cuarto}}\frac{dV}{dt} = -F_x(\kappa), \qquad "
-            r"I_w\frac{d\omega}{dt} = F_x(\kappa) R_w - T_{\text{freno}}(t)"
+            r"m_{\text{quarter}}\frac{dV}{dt} = -F_x(\kappa), \qquad "
+            r"I_w\frac{d\omega}{dt} = F_x(\kappa) R_w - T_{\text{brake}}(t)"
         )
         st.latex(
-            r"T_{\text{freno}}(t) = \left\{ \begin{array}{ll} "
-            r"0.10\,T_{\text{máx}}, & \text{si } \kappa > 0.18 \text{ (válvula de alivio)} \\ "
-            r"T_{\text{máx}}, & \text{si } \kappa < 0.12 \text{ (reaplicación)} "
+            r"T_{\text{brake}}(t) = \left\{ \begin{array}{ll} "
+            r"0.10\,T_{\max}, & \text{if } \kappa > 0.18 \text{ (relief valve)} \\ "
+            r"T_{\max}, & \text{if } \kappa < 0.12 \text{ (reapplication)} "
             r"\end{array} \right."
         )
